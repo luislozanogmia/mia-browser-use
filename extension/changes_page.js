@@ -1,6 +1,6 @@
 /* Read-only rendered-DOM snapshot. No fetch, focus, scrolling, storage or page actions. */
 (() => {
-  if (globalThis.__ghostChanges?.revision === 10 && globalThis.__ghostChanges.build === globalThis.__ghostBuild) return;
+  if (globalThis.__ghostChanges?.revision === 11 && globalThis.__ghostChanges.build === globalThis.__ghostBuild) return;
   const documentId = crypto.randomUUID();
   const nodeIds = new WeakMap();
   let sequence = 0;
@@ -119,8 +119,16 @@
     }
     function message(el) {
       if (!linkedin || !el.matches(messageSelector)) return false;
-      const body = el.querySelector('.msg-s-event-listitem__body, .msg-s-event-listitem__text, [data-message-body]');
-      if (!body || !visible(body)) return false;
+      // A group may match the event selector too. Let each nested event
+      // own its body instead of consuming the entire group with the first one.
+      const bodySelector = '.msg-s-event-listitem__body, .msg-s-event-listitem__text, [data-message-body]';
+      const bodies = [...el.querySelectorAll(bodySelector)].filter(node =>
+        visible(node) && !node.parentElement.closest(bodySelector));
+      if (!bodies.length) return false;
+      const owned = bodies.filter(node => node.parentElement.closest(messageSelector) === el);
+      if (!owned.length) return false;
+      if (bodies.length !== 1) fail('MESSAGE_AMBIGUOUS', 'multiple message bodies in one event');
+      const body = owned[0];
       checkMessageReady(el);
       if (body.matches('button,[role=button],[contenteditable=true]') || [...body.querySelectorAll('button,[role=button],[contenteditable=true]')].some(visible)) fail('MESSAGE_AMBIGUOUS', 'message body contains controls; narrow the read scope');
       const item = body.closest('.msg-s-event-listitem') || el;
@@ -167,5 +175,5 @@
     if (!records.length) fail('READ_EMPTY', 'no rendered text; cannot confirm an empty scope');
     return {document_id: documentId, url: location.href, scope: selector || 'body', records};
   }
-  globalThis.__ghostChanges = {revision: 10, build: globalThis.__ghostBuild, snapshot};
+  globalThis.__ghostChanges = {revision: 11, build: globalThis.__ghostBuild, snapshot};
 })();

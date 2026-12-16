@@ -349,3 +349,25 @@ def test_linkedin_nested_loading_preserves_baseline(tab, position, markup):
     assert recovered['status'] == 'no_changes'
     assert recovered['baseline_id'] == baseline['baseline_id']
     assert recovered['version'] == baseline['version']
+
+
+def test_grouped_events_keep_each_message_and_report_later_edits(tab):
+    page, _, _, _ = tab
+    page.goto('https://www.linkedin.com/messaging/thread/fixture')
+    ready(tab)
+    first = read(tab, selector='#thread')
+    messages = [r for r in first['additions'] if r['kind'] == 'message']
+    assert len(messages) == 3
+    page.locator('#thread').evaluate("""thread => {
+        const group = document.createElement('div');
+        group.className = 'msg-s-message-list__event';
+        const items = thread.querySelectorAll('li');
+        items[0].before(group);
+        group.append(...items);
+    }""")
+    grouped = read(tab, first, selector='#thread')
+    assert not grouped.get('removals')
+    page.locator('li p').last.evaluate("el => el.textContent = 'Updated status'")
+    edited = read(tab, grouped, selector='#thread')
+    assert edited['status'] == 'changes'
+    assert [(r['id'], r['text']) for r in edited['edits']] == [(messages[-1]['id'], 'Updated status')]

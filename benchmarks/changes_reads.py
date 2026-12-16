@@ -10,7 +10,6 @@ import argparse
 import ast
 from collections import defaultdict
 from datetime import datetime
-import hashlib
 import json
 from pathlib import Path
 import statistics
@@ -22,6 +21,11 @@ from zoneinfo import ZoneInfo
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 OUT = ROOT / 'benchmarks' / 'results'
+
+
+def public_status(result):
+    status = result.get('status', 'full')
+    return status if status in ('full', 'reset', 'changes', 'no_changes') else 'unknown'
 
 
 def tokens(value, encoding):
@@ -101,7 +105,7 @@ def fixtures(encoding):
                         }''',dict(tab=tab,mode=mode))
                         rows.append(dict(page=kind,scenario=scenario,trial=trial,mode=mode,read_ms=measured['ms'],
                             dom_extraction_ms=dom,payload_tokens=tokens(result,encoding),correct=bool(correct),
-                            focus_changed=before!=after,status=result.get('status','full'),model_processing_ms=None))
+                            focus_changed=before!=after,status=public_status(result),model_processing_ms=None))
                 page.close();foreground.close()
         context.close()
     return rows
@@ -117,10 +121,17 @@ def live(encoding, tab_id, reference):
     names,expected=constants['NAMES'],constants['EXPECTED']
     def call(command,args):
         start=time.perf_counter()
-        proc=subprocess.run([str(ROOT/'mia-browser-use'),'call',command,'--backend','chrome','--args',json.dumps(args)],
-            capture_output=True,text=True,timeout=40)
+        try:
+            proc=subprocess.run([str(ROOT/'mia-browser-use'),'call',command,'--backend','chrome','--args',json.dumps(args)],
+                capture_output=True,text=True,timeout=40)
+        except subprocess.TimeoutExpired:
+            raise RuntimeError('BENCHMARK_TIMEOUT') from None
         elapsed=(time.perf_counter()-start)*1000
-        if proc.returncode:raise RuntimeError((proc.stderr or proc.stdout)[:300])
+        if proc.returncode:
+            detail = (proc.stderr or proc.stdout)[:300]
+            code = next((label for label in ('PAGE_LOADING', 'READ_EMPTY', 'LOADING') if label in detail),
+                        'BENCHMARK_COMMAND_FAILED')
+            raise RuntimeError(code)
         envelope=json.loads(proc.stdout)
         return envelope['result'],elapsed,envelope
     def active():
@@ -132,8 +143,9 @@ def live(encoding, tab_id, reference):
         try:
             baseline,setup_ms,_=call('ghost_read',dict(args,mode='changes'));break
         except RuntimeError as exc:
-            setup_errors.append(str(exc).split(':',1)[0])
-            if 'LOADING' not in str(exc) and 'READ_EMPTY' not in str(exc):raise
+            if str(exc) not in ('PAGE_LOADING', 'READ_EMPTY', 'LOADING'):
+                raise
+            setup_errors.append(str(exc))
             time.sleep(.5)
     else:raise RuntimeError('Test tab did not finish loading')
     cold_tokens=tokens(baseline,encoding)
@@ -155,8 +167,8 @@ def live(encoding, tab_id, reference):
                 rows.append(dict(page='live_linkedin',scenario=task,trial=trial,mode=mode,read_ms=elapsed,
                     local_assertion_ms=assertion_ms,dom_extraction_ms=None,
                     payload_tokens=tokens(result,encoding),envelope_tokens=tokens(envelope,encoding),
-                    correct=correct,focus_changed=before!=after,status=result.get('status','full'),
-                    model_processing_ms=None,sha256=hashlib.sha256(json.dumps(result,sort_keys=True).encode()).hexdigest()))
+                    correct=correct,focus_changed=before!=after,status=public_status(result),
+                    model_processing_ms=None))
     return rows,dict(cold_reset_ms=setup_ms,cold_reset_payload_tokens=cold_tokens,setup_errors=setup_errors,
         note='Live CLI read time includes Python startup, authenticated bridge and extraction/diff; model time unmeasured. No private capture persisted.')
 
@@ -220,6 +232,17 @@ def paired_chart(data, path):
     fig.tight_layout(rect=[0,.045,1,.88]);fig.savefig(path,dpi=175);plt.close(fig)
 
 
+def historical_metrics(prior):
+    # Reference data is external. Numeric IDs and arbitrary labels are not metrics.
+    metrics = ('reads', 'passed', 'median_read_seconds', 'median_raw_chars',
+               'raw_o200k_tokens', 'median_dedup_cli_seconds')
+    return {
+        source: {key: values[key] for key in metrics if type(values.get(key)) in (int, float)}
+        for source, values in prior.items()
+        if source in ('mia', 'chatgpt_cua') and isinstance(values, dict)
+    }
+
+
 def main():
     import tiktoken
     parser=argparse.ArgumentParser();parser.add_argument('--fixtures',action='store_true');parser.add_argument('--live',action='store_true')
@@ -234,7 +257,7 @@ def main():
         rows,setup=live(encoding,args.tab_id,args.reference)
         prior=json.loads((args.reference/'results.json').read_text())['stats']
         # Keep only numeric historical aggregates; do not copy conversation contents.
-        historical={k:{m:v for m,v in values.items() if isinstance(v,(int,float))} for k,values in prior.items()}
+        historical=historical_metrics(prior)
     else: rows=fixtures(encoding);setup={};historical={}
     data=dict(created_at=datetime.now(ZoneInfo('America/Monterrey')).isoformat(),environment='live' if args.live else 'headless_fixture',
         tokenizer='o200k_base',serialization='compact UTF-8 JSON result; historical counts used raw formatted envelope',
@@ -249,7 +272,7 @@ def main():
     path=OUT/f'{name}.json';path.write_text(json.dumps(data,indent=2))
     chart(data,OUT/f'{name}.png')
     if args.live:paired_chart(data,OUT/'live-comparison.png')
-    print(json.dumps(dict(path=str(path),summary=data['summary'],setup=setup),indent=2))
+    print(json.dumps(dict(path=str(path.relative_to(ROOT)),summary=data['summary'],setup=setup),indent=2))
 
 
 if __name__=='__main__':main()

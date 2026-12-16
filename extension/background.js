@@ -1,4 +1,9 @@
-importScripts("reel_store.js");
+importScripts("reel_store.js", "changes_store.js");
+const changesStore = new GhostChangesStore();
+chrome.tabs.onUpdated.addListener((id, info) => {
+  if (info.status === "loading" || info.url) changesStore.invalidateTab(id);
+});
+chrome.tabs.onRemoved.addListener(id => changesStore.invalidateTab(id));
 /**
  * Ghost Bridge — Background Service Worker
  *
@@ -740,10 +745,41 @@ function waitForTabLoad(tabId, timeout = 30000) {
 // ---------------------------------------------------------------------------
 
 async function readPage(args) {
+  if (args.mode !== undefined && !["full", "changes"].includes(args.mode)) throw new Error("INVALID_MODE: expected full or changes");
+  if (args.mode === "changes") return readChanges(args);
   const tabId = await getActiveTabId(args);
   const read = await readTabContent(tabId, args.max_chars || 4000, args.selector, actorOf(args));
   const tab = await chrome.tabs.get(tabId);
   return { url: tab.url, title: tab.title, content: await withSheetCells(tab, read.text, args.max_chars || 4000), snapshot: read.snapshot };
+}
+
+// Reads an existing tab only: no activation, navigation, network fetch or Sheets export.
+async function readChanges(args) {
+  if (!Number.isInteger(args.tab_id)) throw new Error("TAB_REQUIRED: changes reads need an explicit tab_id");
+  const max = args.max_chars ?? 4000;
+  if (!Number.isInteger(max) || max < 1 || max > 100000) throw new Error("INVALID_LIMIT: max_chars must be 1-100000");
+  if (args.selector !== undefined && (typeof args.selector !== "string" || args.selector.length > 2048)) throw new Error("INVALID_SELECTOR: expected at most 2048 characters");
+  if (args.baseline_id !== undefined && (typeof args.baseline_id !== "string" || args.baseline_id.length > 128)) throw new Error("INVALID_BASELINE: invalid baseline_id");
+  if (args.version !== undefined && (!Number.isSafeInteger(args.version) || args.version < 1)) throw new Error("INVALID_BASELINE: invalid version");
+  const tabId = args.tab_id;
+  const key = JSON.stringify([tabId, actorOf(args), args.selector || null, max]);
+  return changesStore.read(key, tabId, async () => {
+    const tab = await chrome.tabs.get(tabId);
+    if (tab.status !== "complete" || tab.discarded) throw new Error("PAGE_LOADING: tab is not ready");
+    if (!/^https?:/.test(tab.url || "")) throw new Error("UNREADABLE_PAGE: changes reads support rendered HTTP(S) pages");
+    await injectScripts(tabId, ["changes_page.js"]);
+    const [run] = await chrome.scripting.executeScript({target: {tabId}, func: options => {
+      try { return {value: globalThis.__ghostChanges.snapshot(options)}; }
+      catch (err) { return {error: err.message}; }
+    }, args: [{selector: args.selector || null, max_chars: max}]});
+    if (run?.result?.error) throw new Error(run.result.error);
+    const result = run?.result?.value;
+    const after = await chrome.tabs.get(tabId);
+    if (!result || after.status !== "complete" || after.url !== tab.url || result.url !== tab.url) throw new Error("TAB_NAVIGATED: page changed during read");
+    // Chrome's document ID also catches reloads at the same URL.
+    if (run.documentId) result.document_id = run.documentId + ":" + result.document_id;
+    return result;
+  }, args);
 }
 
 async function fetchPdf(args) {

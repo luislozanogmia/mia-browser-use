@@ -328,7 +328,14 @@ class InAppBrowserTransport:
             back, forward, reload, stop, screenshot, scroll, wait
         """
         call_args = args or {}
+        changes = command == "read" and call_args.get("mode") == "changes"
+        if changes:
+            status = self._send_request("status", {}, timeout)
+            if not isinstance(status, dict) or not isinstance(status.get("capabilities"), list) or "read_changes_v1" not in status["capabilities"]:
+                raise InAppBrowserCommandError("UNSUPPORTED_CAPABILITY", "Hermes host does not advertise read_changes_v1; use a full read")
         result = self._send_request(command, call_args, timeout)
+        if changes and (not isinstance(result, dict) or result.get("mode") != "changes"):
+            raise InAppBrowserCommandError("INVALID_READ", "Hermes host returned a full read for changes mode")
         result = _sanitize_action_result(command, call_args, result)
 
         # Bound text fields to prevent unbounded memory usage

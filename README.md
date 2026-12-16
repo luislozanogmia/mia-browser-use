@@ -123,3 +123,12 @@ must be treated as privileged local code.
 - Password and token-like fields are redacted from ordinary page reads; fill and
   key results never echo entered text.
 - Responses are bounded; PDF uploads additionally use one-time capabilities.
+
+### Opt-in changes-only page reads
+
+`ghost_read` now accepts `mode: "changes"` for background Chrome monitoring.
+Pass an explicit tab and a stable actor, then echo the returned baseline ID and
+version to receive additions, edits, observations no longer present, or a compact
+`no_changes` result. Existing full reads remain the default. See
+[usage, limits, recovery and rollback](CHANGES_READS.md) and the
+[five-trial benchmark](benchmarks/REPORT.md).

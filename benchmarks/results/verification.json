@@ -1,0 +1,34 @@
+{
+  "base_sha": "fb2ebc9ce723e9e41a7cff5f600e15574c694b41",
+  "candidate": "PR candidate; source fingerprints identify measured runtime",
+  "python": "3.10.13",
+  "installed_chrome": "159.0.8154.59",
+  "source_sha256": {
+    "extension/background.js": "ff6041a2f6ddf8a7ebc480fa7b065e4d11f6f7d09d0b89519fed6d92f188ef21",
+    "extension/changes_store.js": "2481dae50382b5b2fa04ed8122283e6b660d8c5f1ddc5f6661bdfebbb7315ba3",
+    "extension/changes_page.js": "2699bad6b88ff08019317bc9343fc6c93aff54107accfb39a409ba20ae1d84bd",
+    "ghost_cli.py": "07644ca282f3586b518351d2c9e091c1f60bf847f21c23f7f131ce67ec47e07e",
+    "ghost_tool_defs.py": "824ce6bc9eb418d0305eb8a899d8c40aa79af2b285dae47807fdccc62d211f4a",
+    "in_app_browser_transport.py": "920024d2fc2c23922254e989d33f1cf5ed4fcc999c117d83921ff2c892dab784",
+    "hermes-plugin/client.py": "73fb40115f30a3318f7b23236c98fadab8f21861eba35f3f6a1254121a42e04b",
+    "hermes-plugin/__init__.py": "65442f75e8c59d3a1685a6cd47a12c839a036b4eb8ae2d116488a8db1cfbbe58"
+  },
+  "checks": {
+    "existing_and_incremental_suite": "278 passed, 1 skipped before replacing unsupported in-place headless reload with a physical browser-restart test",
+    "physical_browser_restart": "1 passed in 42.73s; same persistent browser profile; fresh extension state; stale baseline resets without removals",
+    "syntax": "Python compile, three JavaScript syntax checks, install shell syntax, git diff --check passed",
+    "final_suite": "283 passed in 29.93s; zero skips; includes four nested-loading regression cases",
+    "retention_negative_checks": "Direct JavaScript engine checks passed: byte-budget eviction, oversized baseline rejection, 128-pending-call rejection",
+    "independent_review": "One nested-message loading P1 reproduced and fixed; four independent regression cases passed; no remaining blocking findings.",
+    "pre_pr_leak_review": "Staged files scanned for credential patterns and accidentally bundled auth files; benchmark JSON checked for raw message fields. Passed. No dedicated repository leak checker found."
+  },
+  "in_place_reload_attempts": {
+    "headless": "Unavailable: self-reload disabled command-line extension; worker event timed out; test build did not expose settings reload controls. Stopped after three attempts.",
+    "installed_chrome": "Passed after the other session paused: fresh independently created background tab, pre-reload no_changes, installed Chrome extension Reload, stale-baseline reset with new ID/version 1/zero removals, then no_changes. Background read active-tab assertions passed. Settings setup used foreground. See installed-restart.json."
+  },
+  "benchmark_runs": {
+    "fixtures": "2026-12-16T09:31:49.371024-06:00",
+    "live": "2026-12-16T09:32:15.321280-06:00",
+    "note": "Both rerun after nested-message loading fix; all assertions passed."
+  }
+}

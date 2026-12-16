@@ -1,0 +1,17 @@
+{
+  "passed": true,
+  "scenario": "installed extension in-place reload",
+  "pre_reload_unchanged": "no_changes",
+  "post_reload_status": "reset",
+  "new_baseline": true,
+  "version": 1,
+  "false_removals": 0,
+  "next_status": "no_changes",
+  "content_persisted": false,
+  "read_focus_changes": 0,
+  "setup_used_chrome_settings_ui": true,
+  "read_focus_check": {
+    "equal": true
+  },
+  "recorded_at": "2026-12-16T09:24:43.454853-06:00"
+}

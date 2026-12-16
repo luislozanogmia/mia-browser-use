@@ -298,6 +298,12 @@ class HermesDesktopClient:
         method = GHOST_TO_HERMES.get(command)
         if method is None:
             raise GhostClientError(f"Unsupported Hermes Desktop command: {command}")
+        changes = command == "ghost_read" and args.get("mode") == "changes"
+        if changes:
+            status = self.status()
+            capabilities = status.get("capabilities")
+            if not isinstance(capabilities, list) or "read_changes_v1" not in capabilities:
+                raise GhostClientError("UNSUPPORTED_CAPABILITY: Hermes host does not advertise read_changes_v1; use a full read")
         request_id = uuid.uuid4().hex
         payload = json.dumps({
             "jsonrpc": "2.0",
@@ -322,7 +328,10 @@ class HermesDesktopClient:
             raise GhostClientError("Hermes Desktop returned a mismatched request id")
         if response.get("error"):
             raise GhostClientError(str(response["error"]))
-        return _sanitize_action_result(command, args, response.get("result", {}))
+        result = response.get("result", {})
+        if changes and (not isinstance(result, dict) or result.get("mode") != "changes"):
+            raise GhostClientError("INVALID_READ: Hermes host returned a full read for changes mode")
+        return _sanitize_action_result(command, args, result)
 
     def status(self) -> dict[str, Any]:
         result = self.call("ghost_status", {})
@@ -383,4 +392,7 @@ class BrowserClient:
             return status if status is not None else self.transport.status()
         if self.actor:
             args = {**args, "actor_id": self.actor}
-        return self.transport.call(command, args)
+        result = self.transport.call(command, args)
+        if command == "ghost_read" and args.get("mode") == "changes" and (not isinstance(result, dict) or result.get("mode") != "changes"):
+            raise GhostClientError("UNSUPPORTED_CAPABILITY: browser returned a full read for changes mode; reload the updated extension or use full mode")
+        return result

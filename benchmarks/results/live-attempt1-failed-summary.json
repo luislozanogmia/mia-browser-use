@@ -1,0 +1,38 @@
+{
+  "environment": "live",
+  "attempt": 1,
+  "status": "failed",
+  "details": "Original reference strings preserved, but time had moved into a structured field and CSS transformed Tuesday into TUESDAY. Benchmark reconstruction and raw date extraction were corrected; dedicated regression added.",
+  "summary": [
+    {
+      "scenario": "single_thread",
+      "full_read_ms": 113.84641705080867,
+      "changes_read_ms": 102.43025003001094,
+      "full_passed": 5,
+      "changes_passed": 0,
+      "trials": 5,
+      "focus_changes": 0
+    },
+    {
+      "scenario": "ten_previews",
+      "full_read_ms": 107.12820803746581,
+      "changes_read_ms": 99.41324999090284,
+      "full_passed": 5,
+      "changes_passed": 5,
+      "trials": 5,
+      "focus_changes": 0
+    },
+    {
+      "scenario": "extract_deduplicate",
+      "full_read_ms": 104.99066696502268,
+      "changes_read_ms": 96.0215829545632,
+      "full_passed": 5,
+      "changes_passed": 0,
+      "trials": 5,
+      "focus_changes": 0
+    }
+  ],
+  "full_payload_tokens": 2655,
+  "changes_payload_tokens": 44,
+  "note": "Aggregate evidence retained from tool log; private raw page content was not persisted."
+}

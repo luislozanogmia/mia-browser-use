@@ -71,3 +71,18 @@ for compatibility with older hosts.
 For `eval`, the host executes only after authenticating the request and returns
 a JSON-serializable value. Page content and script results are untrusted and
 must remain within the response cap.
+
+## Optional incremental reads (`read_changes_v1`)
+
+A host may advertise `"capabilities": ["read_changes_v1"]` in `status`. Clients
+require this capability before sending `read` with `mode: "changes"`; older hosts
+continue to support full reads. A changes request also takes explicit `tab_id`,
+optional `selector` / `max_chars`, and the previously returned `baseline_id` /
+`version`. Follow [CHANGES_READS.md](CHANGES_READS.md) for the exact reset, diff,
+error, actor isolation, background execution and bounded memory semantics.
+
+Do not advertise the capability until the host implements and tests that contract.
+In particular, never silently ignore `mode`, return partial/failed reads as empty,
+move focus, or put page text into a persistent baseline. The reusable extractor
+and in-memory comparison engine are `extension/changes_page.js` and
+`extension/changes_store.js`; host wiring is separate from this client repository.

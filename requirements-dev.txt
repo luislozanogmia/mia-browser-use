@@ -1,0 +1,5 @@
+# Optional test/benchmark tools; not required by the extension or production CLI.
+pytest>=8
+playwright>=1.57
+tiktoken>=0.12
+matplotlib>=3.9

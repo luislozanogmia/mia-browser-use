@@ -96,7 +96,10 @@ class BrowserClient:
             if not mapped:
                 raise ValueError(f"{command} is not available in Hermes Desktop")
             return self.transport.call(mapped, args)
-        return self.transport.call(command, args)
+        result = self.transport.call(command, args)
+        if command == "ghost_read" and args.get("mode") == "changes" and (not isinstance(result, dict) or result.get("mode") != "changes"):
+            raise ValueError("UNSUPPORTED_CAPABILITY: browser returned a full read for changes mode; reload the updated extension or use full mode")
+        return result
 
 
 def _json_object(value: str) -> dict[str, Any]:
